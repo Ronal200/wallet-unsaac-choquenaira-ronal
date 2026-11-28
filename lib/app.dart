@@ -12,8 +12,6 @@ import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/data/repositories/loading_wallet_repository.dart';
-import 'package:wallet_unsaac/features/wallet/data/repositories/failing_wallet_repository.dart';
 
 /// Raíz de la aplicación.
 class WalletApp extends StatelessWidget {
@@ -33,23 +31,17 @@ class WalletApp extends StatelessWidget {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<WalletRepository>(
-          ///create: (_) => FailingWalletRepository(), para crear error de carga
-
-          ///create: (_) => LoadingWalletRepository(),// simula la carga 
-          create: (_) => InMemoryWalletRepository(), //utiliza la memoria
+          create: (_) => InMemoryWalletRepository(),
         ),
       ],
       child: MultiBlocProvider(
         providers: [
-          // Cubit para administrar el tema.
           BlocProvider<ThemeCubit>(
             create: (_) => ThemeCubit(
               initialMode: initialThemeMode,
               preferences: themePreferences,
             ),
           ),
-
-          // Cubit para administrar el saldo y sus estados.
           BlocProvider<BalanceCubit>(
             create: (context) => BalanceCubit(
               context.read<WalletRepository>(),
@@ -61,8 +53,12 @@ class WalletApp extends StatelessWidget {
             return MaterialApp(
               title: 'Wallet UNSAAC',
               debugShowCheckedModeBanner: false,
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
+              theme: AppTheme.light(
+                seedColor: themeState.seedColor,
+              ),
+              darkTheme: AppTheme.dark(
+                seedColor: themeState.seedColor,
+              ),
               themeMode: themeState.mode,
               home: WalletHomePage(
                 firebaseStatus: firebaseStatus,

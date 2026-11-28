@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:wallet_unsaac/core/config/firebase_status.dart';
 import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
+import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/core/privacy/privacy_cubit.dart';
 import 'package:wallet_unsaac/core/privacy/privacy_state.dart';
 
@@ -14,12 +15,18 @@ import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
+/// Colores disponibles para personalizar la aplicación.
+class _SeedColorOption {
+  const _SeedColorOption({
+    required this.name,
+    required this.color,
+  });
+
+  final String name;
+  final Color color;
+}
+
 /// Pantalla principal de Wallet UNSAAC.
-///
-/// Utiliza BalanceCubit para gestionar los estados de carga,
-/// éxito y error del resumen de la billetera.
-///
-/// También permite cambiar el tema y ocultar los importes.
 class WalletHomePage extends StatefulWidget {
   const WalletHomePage({
     super.key,
@@ -33,6 +40,28 @@ class WalletHomePage extends StatefulWidget {
 }
 
 class _WalletHomePageState extends State<WalletHomePage> {
+  static const List<_SeedColorOption> _seedColors = [
+    _SeedColorOption(
+      name: 'Granate',
+      color: Color(0xFF7A1F2B),
+    ),
+    _SeedColorOption(
+      name: 'Azul',
+      color: Color(0xFF1565C0),
+    ),
+    _SeedColorOption(
+      name: 'Verde',
+      color: Color(0xFF2E7D32),
+    ),
+    _SeedColorOption(
+      name: 'Morado',
+      color: Color(0xFF7B1FA2),
+    ),
+    _SeedColorOption(
+      name: 'Turquesa',
+      color: Color(0xFF00897B),
+    ),
+  ];
 
   /// Muestra mensajes de funcionalidades pendientes.
   void _showComingSoon(String feature) {
@@ -51,6 +80,100 @@ class _WalletHomePageState extends State<WalletHomePage> {
     await context.read<BalanceCubit>().load();
   }
 
+  /// Abre el selector de colores semilla.
+  void _showSeedColorPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: false,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Personalizar color',
+                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Selecciona un color para la aplicación.',
+                  style: Theme.of(sheetContext).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 24),
+                Wrap(
+                  spacing: 18,
+                  runSpacing: 20,
+                  children: _seedColors.map((option) {
+                    return SizedBox(
+                      width: 82,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          BlocSelector<ThemeCubit, ThemeState, bool>(
+                            selector: (state) {
+                              return state.seedColor == option.color;
+                            },
+                            builder: (context, selected) {
+                              return InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () {
+                                  context
+                                      .read<ThemeCubit>()
+                                      .setSeedColor(option.color);
+
+                                  Navigator.pop(sheetContext);
+                                },
+                                child: Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: option.color,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: selected
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .onSurface
+                                          : Colors.transparent,
+                                      width: 3,
+                                    ),
+                                  ),
+                                  child: selected
+                                      ? const Icon(
+                                          Icons.check,
+                                          color: Colors.white,
+                                          size: 28,
+                                        )
+                                      : null,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            option.name,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -66,14 +189,17 @@ class _WalletHomePageState extends State<WalletHomePage> {
       case ThemeMode.light:
         themeIcon = Icons.light_mode_rounded;
         themeTooltip = 'Tema claro';
+        break;
 
       case ThemeMode.dark:
         themeIcon = Icons.dark_mode_rounded;
         themeTooltip = 'Tema oscuro';
+        break;
 
       case ThemeMode.system:
         themeIcon = Icons.settings_brightness_rounded;
         themeTooltip = 'Tema del sistema';
+        break;
     }
 
     return BlocProvider(
@@ -100,6 +226,14 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 ],
               ),
               actions: [
+                // Selector del color semilla.
+                IconButton(
+                  tooltip: 'Personalizar color',
+                  icon: const Icon(Icons.palette_outlined),
+                  onPressed: _showSeedColorPicker,
+                ),
+
+                // Botón para cambiar el modo del tema.
                 IconButton(
                   tooltip: themeTooltip,
                   icon: Icon(themeIcon),
@@ -114,7 +248,6 @@ class _WalletHomePageState extends State<WalletHomePage> {
             // Gestión de los estados mediante BalanceCubit.
             body: BlocBuilder<BalanceCubit, BalanceState>(
               builder: (context, balanceState) {
-
                 // ESTADO INICIAL Y CARGA.
                 if (balanceState is BalanceInitial ||
                     balanceState is BalanceLoading) {
@@ -159,16 +292,13 @@ class _WalletHomePageState extends State<WalletHomePage> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-
                         const SizedBox(height: 4),
-
                         Text(
                           'Este es el resumen de tus finanzas en noviembre de 2026.',
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-
                         const SizedBox(height: 20),
 
                         // Tarjeta de saldo con control de privacidad.
@@ -179,7 +309,6 @@ class _WalletHomePageState extends State<WalletHomePage> {
                             context.read<PrivacyCubit>().toggle();
                           },
                         ),
-
                         const SizedBox(height: 20),
 
                         // Botones de ingresos y egresos.
@@ -206,7 +335,6 @@ class _WalletHomePageState extends State<WalletHomePage> {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 28),
 
                         // Título de movimientos.
@@ -228,7 +356,6 @@ class _WalletHomePageState extends State<WalletHomePage> {
                             ),
                           ],
                         ),
-
                         const SizedBox(height: 4),
 
                         // Lista de movimientos.
@@ -242,16 +369,13 @@ class _WalletHomePageState extends State<WalletHomePage> {
                             ),
                             const SizedBox(height: 10),
                           ],
-
                         const SizedBox(height: 12),
 
                         // Estado de Firebase.
                         FirebaseStatusCard(
                           status: widget.firebaseStatus,
                         ),
-
                         const SizedBox(height: 16),
-
                         Center(
                           child: Text(
                             'Datos de demostración · Wallet UNSAAC 1.0.0',
@@ -300,17 +424,13 @@ class _ErrorView extends StatelessWidget {
               size: 56,
               color: scheme.error,
             ),
-
             const SizedBox(height: 16),
-
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-
             const SizedBox(height: 8),
-
             Text(
               'Revisa la conexión y vuelve a intentarlo.',
               textAlign: TextAlign.center,
@@ -318,9 +438,7 @@ class _ErrorView extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
-
             const SizedBox(height: 20),
-
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),

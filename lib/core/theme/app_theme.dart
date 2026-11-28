@@ -1,21 +1,28 @@
+
 import 'package:flutter/material.dart';
 
 /// Tema visual de Wallet UNSAAC.
-///
-/// Se construye con Material 3 y un color semilla institucional (granate
-/// UNSAAC). `ColorScheme.fromSeed` deriva todos los roles de color para los
-/// modos claro y oscuro, de modo que no se codifican colores sueltos en las
-/// pantallas.
 abstract final class AppTheme {
   static const Color seed = Color(0xFF7A1F2B);
 
-  static ThemeData light() => _build(Brightness.light);
+  static ThemeData light({
+    Color seedColor = seed,
+  }) {
+    return _build(Brightness.light, seedColor);
+  }
 
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData dark({
+    Color seedColor = seed,
+  }) {
+    return _build(Brightness.dark, seedColor);
+  }
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(
+    Brightness brightness,
+    Color seedColor,
+  ) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: seed,
+      seedColor: seedColor,
       brightness: brightness,
     );
 
@@ -34,7 +41,9 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

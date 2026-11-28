@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
@@ -5,10 +6,12 @@ import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 
 /// Cubit que gestiona el tema de la aplicación.
 class ThemeCubit extends Cubit<ThemeState> {
-  ThemeCubit({required ThemeMode initialMode, required this._preferences})
-    : super(ThemeState(mode: initialMode));
+  ThemeCubit({
+    required ThemeMode initialMode,
+    required this.preferences,
+  }) : super(ThemeState(mode: initialMode));
 
-  final ThemePreferences _preferences;
+  final ThemePreferences preferences;
 
   /// Recorre los modos claro → oscuro → sistema → claro.
   Future<void> toggle() async {
@@ -32,11 +35,16 @@ class ThemeCubit extends Cubit<ThemeState> {
   /// Cambia el tema y guarda la selección.
   Future<void> setMode(ThemeMode mode) async {
     emit(state.copyWith(mode: mode));
-    await _preferences.saveMode(mode);
+    await preferences.saveMode(mode);
   }
 
   /// Regresa al tema del sistema.
   Future<void> useSystemMode() async {
     await setMode(ThemeMode.system);
+  }
+
+  /// Cambia el color semilla sin modificar el modo actual.
+  void setSeedColor(Color color) {
+    emit(state.copyWith(seedColor: color));
   }
 }
