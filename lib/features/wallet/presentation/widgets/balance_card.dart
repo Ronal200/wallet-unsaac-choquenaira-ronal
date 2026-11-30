@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
@@ -90,7 +91,10 @@ class BalanceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Divider(height: 1, color: scheme.onPrimary.withValues(alpha: 0.20)),
+          Divider(
+            height: 1,
+            color: scheme.onPrimary.withValues(alpha: 0.20),
+          ),
           const SizedBox(height: 16),
           Row(
             children: [

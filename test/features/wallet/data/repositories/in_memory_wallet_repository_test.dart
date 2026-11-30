@@ -1,0 +1,85 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+
+void main() {
+  group('InMemoryWalletRepository', () {
+    late InMemoryWalletRepository repository;
+
+    setUp(() {
+      repository = InMemoryWalletRepository(
+        latency: Duration.zero,
+      );
+    });
+
+    test('carga correctamente los movimientos iniciales', () async {
+      final summary = await repository.loadSummary();
+
+      expect(summary.movements, isNotEmpty);
+      expect(summary.movements.length, 7);
+    });
+
+    test('calcula correctamente los ingresos', () async {
+      final summary = await repository.loadSummary();
+
+      expect(summary.income, 1770);
+    });
+
+    test('calcula correctamente los gastos', () async {
+      final summary = await repository.loadSummary();
+
+      expect(summary.expenses, closeTo(495.40, 0.001));
+    });
+
+    test('calcula correctamente el saldo', () async {
+      final summary = await repository.loadSummary();
+
+      expect(summary.balance, closeTo(1274.60, 0.001));
+    });
+
+    test('agrega un nuevo movimiento', () async {
+      final movement = Movement(
+        id: 'test-001',
+        title: 'Ingreso de prueba',
+        category: 'Trabajo',
+        amount: 100,
+        type: MovementType.income,
+        date: DateTime(2026, 11, 28),
+      );
+
+      final summary = await repository.addMovement(movement);
+
+      expect(summary.movements.length, 8);
+      expect(summary.income, 1870);
+    });
+
+    test('elimina un movimiento existente', () async {
+      final initial = await repository.loadSummary();
+      final movementId = initial.movements.first.id;
+
+      final summary = await repository.removeMovement(movementId);
+
+      expect(summary.movements.length, 6);
+      expect(
+        summary.movements.any((m) => m.id == movementId),
+        false,
+      );
+    });
+
+    test('no falla al eliminar un ID inexistente', () async {
+      final summary = await repository.removeMovement('no-existe');
+
+      expect(summary.movements.length, 7);
+    });
+
+    test('vacía todos los movimientos', () async {
+      final summary = await repository.clearMovements();
+
+      expect(summary.movements, isEmpty);
+      expect(summary.balance, 0);
+      expect(summary.income, 0);
+      expect(summary.expenses, 0);
+    });
+  });
+}

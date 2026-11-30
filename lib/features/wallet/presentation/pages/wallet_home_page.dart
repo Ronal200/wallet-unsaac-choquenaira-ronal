@@ -8,8 +8,12 @@ import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/core/privacy/privacy_cubit.dart';
 import 'package:wallet_unsaac/core/privacy/privacy_state.dart';
 
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
-import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_state.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
@@ -27,7 +31,7 @@ class _SeedColorOption {
 }
 
 /// Pantalla principal de Wallet UNSAAC.
-class WalletHomePage extends StatefulWidget {
+class WalletHomePage extends StatelessWidget {
   const WalletHomePage({
     super.key,
     required this.firebaseStatus,
@@ -35,11 +39,6 @@ class WalletHomePage extends StatefulWidget {
 
   final FirebaseStatus firebaseStatus;
 
-  @override
-  State<WalletHomePage> createState() => _WalletHomePageState();
-}
-
-class _WalletHomePageState extends State<WalletHomePage> {
   static const List<_SeedColorOption> _seedColors = [
     _SeedColorOption(
       name: 'Granate',
@@ -63,8 +62,7 @@ class _WalletHomePageState extends State<WalletHomePage> {
     ),
   ];
 
-  /// Muestra mensajes de funcionalidades pendientes.
-  void _showComingSoon(String feature) {
+  void _showComingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -75,13 +73,52 @@ class _WalletHomePageState extends State<WalletHomePage> {
       );
   }
 
-  /// Vuelve a consultar el resumen mediante BalanceCubit.
-  Future<void> _reload() async {
-    await context.read<BalanceCubit>().load();
+  void _reload(BuildContext context) {
+    context.read<MovementsBloc>().add(
+          const MovementsStarted(),
+        );
   }
 
-  /// Abre el selector de colores semilla.
-  void _showSeedColorPicker() {
+  /// Confirma y envía el evento para vaciar el historial.
+  Future<void> _confirmClearMovements(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Vaciar historial'),
+          content: const Text(
+            '¿Estás seguro de que deseas eliminar todos los movimientos? '
+            'Esta acción no se puede deshacer.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Vaciar historial'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!context.mounted) return;
+
+    if (confirmed == true) {
+      context.read<MovementsBloc>().add(
+            const MovementsCleared(),
+          );
+    }
+  }
+
+  /// Muestra las opciones de colores disponibles.
+  void _showSeedColorPicker(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: false,
@@ -96,7 +133,10 @@ class _WalletHomePageState extends State<WalletHomePage> {
               children: [
                 Text(
                   'Personalizar color',
-                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                 ),
@@ -116,9 +156,8 @@ class _WalletHomePageState extends State<WalletHomePage> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           BlocSelector<ThemeCubit, ThemeState, bool>(
-                            selector: (state) {
-                              return state.seedColor == option.color;
-                            },
+                            selector: (state) =>
+                                state.seedColor == option.color,
                             builder: (context, selected) {
                               return InkWell(
                                 customBorder: const CircleBorder(),
@@ -126,7 +165,6 @@ class _WalletHomePageState extends State<WalletHomePage> {
                                   context
                                       .read<ThemeCubit>()
                                       .setSeedColor(option.color);
-
                                   Navigator.pop(sheetContext);
                                 },
                                 child: Container(
@@ -177,11 +215,8 @@ class _WalletHomePageState extends State<WalletHomePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    // Obtener el modo actual del ThemeCubit.
     final themeMode = context.watch<ThemeCubit>().state.mode;
 
-    // Icono y tooltip según el modo seleccionado.
     IconData themeIcon;
     String themeTooltip;
 
@@ -190,12 +225,10 @@ class _WalletHomePageState extends State<WalletHomePage> {
         themeIcon = Icons.light_mode_rounded;
         themeTooltip = 'Tema claro';
         break;
-
       case ThemeMode.dark:
         themeIcon = Icons.dark_mode_rounded;
         themeTooltip = 'Tema oscuro';
         break;
-
       case ThemeMode.system:
         themeIcon = Icons.settings_brightness_rounded;
         themeTooltip = 'Tema del sistema';
@@ -226,14 +259,11 @@ class _WalletHomePageState extends State<WalletHomePage> {
                 ],
               ),
               actions: [
-                // Selector del color semilla.
                 IconButton(
                   tooltip: 'Personalizar color',
                   icon: const Icon(Icons.palette_outlined),
-                  onPressed: _showSeedColorPicker,
+                  onPressed: () => _showSeedColorPicker(context),
                 ),
-
-                // Botón para cambiar el modo del tema.
                 IconButton(
                   tooltip: themeTooltip,
                   icon: Icon(themeIcon),
@@ -241,155 +271,68 @@ class _WalletHomePageState extends State<WalletHomePage> {
                     context.read<ThemeCubit>().toggle();
                   },
                 ),
+                PopupMenuButton<String>(
+                  tooltip: 'Opciones de movimientos',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) {
+                    if (value == 'clear') {
+                      _confirmClearMovements(context);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem<String>(
+                      value: 'clear',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_sweep_outlined,
+                            color: Colors.red,
+                          ),
+                          SizedBox(width: 12),
+                          Text('Vaciar historial'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(width: 8),
               ],
             ),
-
-            // Gestión de los estados mediante BalanceCubit.
-            body: BlocBuilder<BalanceCubit, BalanceState>(
-              builder: (context, balanceState) {
-                // ESTADO INICIAL Y CARGA.
-                if (balanceState is BalanceInitial ||
-                    balanceState is BalanceLoading) {
-                  return const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text('Cargando saldo...'),
-                      ],
-                    ),
-                  );
-                }
-
-                // ESTADO DE ERROR.
-                if (balanceState is BalanceFailure) {
-                  return _ErrorView(
-                    message: balanceState.message,
-                    onRetry: _reload,
-                  );
-                }
-
-                // ESTADO DE ÉXITO.
-                if (balanceState is BalanceSuccess) {
-                  final summary = balanceState.summary;
-
-                  return RefreshIndicator(
-                    onRefresh: _reload,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        20,
-                        8,
-                        20,
-                        32,
+            body: BlocBuilder<MovementsBloc, MovementsState>(
+              builder: (context, state) {
+                return switch (state) {
+                  MovementsInitial() || MovementsLoading() =>
+                    const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(),
+                          SizedBox(height: 16),
+                          Text('Cargando saldo...'),
+                        ],
                       ),
-                      children: [
-                        Text(
-                          'Hola, Ronal Franklin Choquenaira Garcia',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Este es el resumen de tus finanzas en noviembre de 2026.',
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Tarjeta de saldo con control de privacidad.
-                        BalanceCard(
-                          summary: summary,
-                          hideBalance: privacyState.hidden,
-                          onToggleVisibility: () {
-                            context.read<PrivacyCubit>().toggle();
-                          },
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Botones de ingresos y egresos.
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FilledButton.tonalIcon(
-                                onPressed: () {
-                                  _showComingSoon('Registrar ingreso');
-                                },
-                                icon: const Icon(Icons.add_rounded),
-                                label: const Text('Ingreso'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () {
-                                  _showComingSoon('Registrar egreso');
-                                },
-                                icon: const Icon(Icons.remove_rounded),
-                                label: const Text('Egreso'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 28),
-
-                        // Título de movimientos.
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Últimos movimientos',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                _showComingSoon('El historial completo');
-                              },
-                              child: const Text('Ver todos'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-
-                        // Lista de movimientos.
-                        if (summary.isEmpty)
-                          const _EmptyMovements()
-                        else
-                          for (final movement in summary.movements) ...[
-                            MovementTile(
-                              movement: movement,
-                              hideAmount: privacyState.hidden,
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                        const SizedBox(height: 12),
-
-                        // Estado de Firebase.
-                        FirebaseStatusCard(
-                          status: widget.firebaseStatus,
-                        ),
-                        const SizedBox(height: 16),
-                        Center(
-                          child: Text(
-                            'Datos de demostración · Wallet UNSAAC 1.0.0',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
-                  );
-                }
-
-                return const SizedBox.shrink();
+                  MovementsFailure(:final message) => _ErrorView(
+                      message: message,
+                      onRetry: () => _reload(context),
+                    ),
+                  MovementsReady(:final summary) => RefreshIndicator(
+                      onRefresh: () async {
+                        _reload(context);
+                      },
+                      child: _MovementsView(
+                        summary: summary,
+                        firebaseStatus: firebaseStatus,
+                        privacyState: privacyState,
+                        onTogglePrivacy: () {
+                          context.read<PrivacyCubit>().toggle();
+                        },
+                        onComingSoon: (feature) {
+                          _showComingSoon(context, feature);
+                        },
+                      ),
+                    ),
+                };
               },
             ),
           );
@@ -399,7 +342,164 @@ class _WalletHomePageState extends State<WalletHomePage> {
   }
 }
 
-/// Widget que representa el estado de error.
+/// Vista principal de movimientos.
+class _MovementsView extends StatelessWidget {
+  const _MovementsView({
+    required this.summary,
+    required this.firebaseStatus,
+    required this.privacyState,
+    required this.onTogglePrivacy,
+    required this.onComingSoon,
+  });
+
+  final WalletSummary summary;
+  final FirebaseStatus firebaseStatus;
+  final PrivacyState privacyState;
+  final VoidCallback onTogglePrivacy;
+  final ValueChanged<String> onComingSoon;
+
+  /// Crea un ingreso o egreso y envía MovementAdded.
+  void _addDemoMovement(
+    BuildContext context,
+    MovementType type,
+  ) {
+    final now = DateTime.now();
+    final isIncome = type == MovementType.income;
+
+    final movement = Movement(
+      id: 'tx-${now.microsecondsSinceEpoch}',
+      title: isIncome
+          ? 'Ingreso de demostración'
+          : 'Egreso de demostración',
+      category: isIncome ? 'Ingreso extra' : 'Alimentación',
+      amount: 150.00,
+      type: type,
+      date: now,
+    );
+
+    context.read<MovementsBloc>().add(
+          MovementAdded(movement),
+        );
+  }
+
+  /// Envía MovementRemoved al Bloc.
+  void _deleteMovement(
+    BuildContext context,
+    Movement movement,
+  ) {
+    context.read<MovementsBloc>().add(
+          MovementRemoved(movement.id),
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        Text(
+          'Hola, Ronal Franklin Choquenaira Garcia',
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Este es el resumen de tus finanzas en noviembre de 2026.',
+          style: TextStyle(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        BalanceCard(
+          summary: summary,
+          hideBalance: privacyState.hidden,
+          onToggleVisibility: onTogglePrivacy,
+        ),
+        const SizedBox(height: 20),
+
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: () {
+                  _addDemoMovement(context, MovementType.income);
+                },
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Ingreso'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  _addDemoMovement(context, MovementType.expense);
+                },
+                icon: const Icon(Icons.remove_rounded),
+                label: const Text('Egreso'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Últimos movimientos',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                onComingSoon('El historial completo');
+              },
+              child: const Text('Ver todos'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+
+        if (summary.isEmpty)
+          const _EmptyMovements()
+        else
+          for (final movement in summary.movements) ...[
+            MovementTile(
+              movement: movement,
+              hideAmount: privacyState.hidden,
+              onDelete: () {
+                _deleteMovement(context, movement);
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
+
+        const SizedBox(height: 12),
+
+        FirebaseStatusCard(status: firebaseStatus),
+        const SizedBox(height: 16),
+
+        Center(
+          child: Text(
+            'Datos de demostración · Wallet UNSAAC 1.0.0',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Vista de error.
 class _ErrorView extends StatelessWidget {
   const _ErrorView({
     required this.message,
@@ -407,7 +507,7 @@ class _ErrorView extends StatelessWidget {
   });
 
   final String message;
-  final Future<void> Function() onRetry;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +551,7 @@ class _ErrorView extends StatelessWidget {
   }
 }
 
-/// Widget para cuando todavía no existen movimientos.
+/// Vista cuando no existen movimientos.
 class _EmptyMovements extends StatelessWidget {
   const _EmptyMovements();
 

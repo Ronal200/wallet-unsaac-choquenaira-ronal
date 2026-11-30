@@ -1,4 +1,5 @@
 
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
@@ -9,6 +10,21 @@ class FailingWalletRepository implements WalletRepository {
       const Duration(seconds: 2),
     );
 
+    throw Exception('Sin conexión');
+  }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    throw Exception('Sin conexión');
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    throw Exception('Sin conexión');
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
     throw Exception('Sin conexión');
   }
 }

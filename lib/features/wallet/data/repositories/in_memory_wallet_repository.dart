@@ -1,3 +1,4 @@
+
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -10,18 +11,48 @@ class InMemoryWalletRepository implements WalletRepository {
   InMemoryWalletRepository({
     this.latency = const Duration(milliseconds: 350),
     List<Movement>? movements,
-  }) : _movements = movements ?? _demoMovements;
+  }) : _movements = List<Movement>.of(movements ?? _demoMovements);
 
   final Duration latency;
   final List<Movement> _movements;
 
-  @override
-  Future<WalletSummary> loadSummary() async {
+  Future<void> _simulateNetwork() async {
     if (latency > Duration.zero) {
       await Future<void>.delayed(latency);
     }
-    return WalletSummary(movements: List<Movement>.unmodifiable(_movements));
   }
+
+  @override
+  Future<WalletSummary> loadSummary() async {
+    await _simulateNetwork();
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    await _simulateNetwork();
+    _movements.add(movement);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    await _simulateNetwork();
+    _movements.removeWhere((movement) => movement.id == movementId);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    await _simulateNetwork();
+    _movements.clear();
+    return _snapshot();
+  }
+
+  /// Devuelve una vista inmutable del resumen.
+  WalletSummary _snapshot() => WalletSummary(
+        movements: List<Movement>.unmodifiable(_movements),
+      );
 
   static final List<Movement> _demoMovements = <Movement>[
     Movement(

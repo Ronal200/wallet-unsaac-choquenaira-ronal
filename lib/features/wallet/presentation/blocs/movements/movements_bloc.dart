@@ -1,0 +1,114 @@
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
+import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
+
+/// Bloc que gobierna el resumen de movimientos de Wallet UNSAAC.
+///
+/// Recibe intenciones (MovementsEvent), consulta el repositorio y emite
+/// estados (MovementsState). No conoce widgets, BuildContext ni Firebase.
+class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
+  MovementsBloc({
+    required this._repository,
+  }) : super(const MovementsInitial()) {
+    on<MovementsStarted>(_onStarted);
+    on<MovementAdded>(_onAdded);
+    on<MovementRemoved>(_onRemoved);
+    on<MovementsCleared>(_onCleared);
+  }
+
+  final WalletRepository _repository;
+
+  /// Mensajes estables que la interfaz puede mostrar.
+  static const String loadFailureMessage =
+      'No se pudieron cargar los movimientos.';
+
+  static const String addFailureMessage =
+      'No se pudo registrar el movimiento.';
+
+  static const String removeFailureMessage =
+      'No se pudo eliminar el movimiento.';
+
+  static const String clearFailureMessage =
+      'No se pudo vaciar el historial.';
+
+  /// Maneja la carga inicial del resumen.
+  Future<void> _onStarted(
+    MovementsStarted event,
+    Emitter<MovementsState> emit,
+  ) async {
+    if (emit.isDone) return;
+
+    emit(const MovementsLoading());
+
+    await _execute(
+      emit,
+      loadFailureMessage,
+      _repository.loadSummary,
+    );
+  }
+
+  /// Maneja el registro de un movimiento.
+  Future<void> _onAdded(
+    MovementAdded event,
+    Emitter<MovementsState> emit,
+  ) {
+    return _execute(
+      emit,
+      addFailureMessage,
+      () => _repository.addMovement(event.movement),
+    );
+  }
+
+  /// Maneja la eliminación de un movimiento.
+  Future<void> _onRemoved(
+    MovementRemoved event,
+    Emitter<MovementsState> emit,
+  ) {
+    return _execute(
+      emit,
+      removeFailureMessage,
+      () => _repository.removeMovement(event.movementId),
+    );
+  }
+
+  /// Maneja la limpieza del historial.
+  Future<void> _onCleared(
+    MovementsCleared event,
+    Emitter<MovementsState> emit,
+  ) {
+    return _execute(
+      emit,
+      clearFailureMessage,
+      _repository.clearMovements,
+    );
+  }
+
+  /// Patrón común de las cuatro operaciones:
+  /// ejecutar, emitir el resumen o emitir un estado de error.
+  ///
+  /// Se comprueba emit.isDone antes y después del await para evitar
+  /// emitir estados cuando el Bloc ya se ha cerrado.
+  Future<void> _execute(
+    Emitter<MovementsState> emit,
+    String failureMessage,
+    Future<WalletSummary> Function() operation,
+  ) async {
+    if (emit.isDone) return;
+
+    try {
+      final summary = await operation();
+
+      if (emit.isDone) return;
+
+      emit(MovementsReady(summary));
+    } on Exception {
+      if (emit.isDone) return;
+
+      emit(MovementsFailure(failureMessage));
+    }
+  }
+}

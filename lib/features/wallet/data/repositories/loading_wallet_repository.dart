@@ -1,4 +1,5 @@
 
+import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 
@@ -10,5 +11,20 @@ class LoadingWalletRepository implements WalletRepository {
     );
 
     return const WalletSummary(movements: []);
+  }
+
+  @override
+  Future<WalletSummary> addMovement(Movement movement) async {
+    return loadSummary();
+  }
+
+  @override
+  Future<WalletSummary> removeMovement(String movementId) async {
+    return loadSummary();
+  }
+
+  @override
+  Future<WalletSummary> clearMovements() async {
+    return loadSummary();
   }
 }

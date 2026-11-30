@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
@@ -8,10 +9,12 @@ class MovementTile extends StatelessWidget {
     super.key,
     required this.movement,
     required this.hideAmount,
+    this.onDelete,
   });
 
   final Movement movement;
   final bool hideAmount;
+  final VoidCallback? onDelete;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
   static const Color _incomeDark = Color(0xFF81C784);
@@ -31,7 +34,10 @@ class MovementTile extends StatelessWidget {
 
     return Card(
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 6,
+        ),
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.12),
           child: Icon(
@@ -46,16 +52,37 @@ class MovementTile extends StatelessWidget {
           movement.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         subtitle: Text(
           '${movement.category} · ${formatShortDate(movement.date)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: Text(
-          amount,
-          style: TextStyle(color: accent, fontWeight: FontWeight.w600),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              amount,
+              style: TextStyle(
+                color: accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Eliminar movimiento',
+                onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  color: scheme.error,
+                  size: 20,
+                ),
+              ),
+          ],
         ),
       ),
     );
