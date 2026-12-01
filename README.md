@@ -174,7 +174,7 @@ flutter run
 | Reto | Nivel | Rama | Estado |
 |---|---|---|---|
 | 1. Edición de un movimiento | Básico | `reto-1` |  ☑|
-| 2. Guardado visible con `copyWith` | Intermedio | `reto-2` | 🔲 Pendiente |
+| 2. Guardado visible con `copyWith` | Intermedio | `reto-2` | ☑ |
 | 3. Error visible y reintento | Intermedio | `reto-3` | 🔲 Pendiente |
 | 4. Filtro por tipo con `BlocSelector` | Avanzado | `reto-4` | 🔲 Pendiente |
 
