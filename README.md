@@ -194,13 +194,11 @@ flutter run
 
 ## Reto 2 — Guardado visible con `copyWith`
 
-- **Rama:** `reto-2`
-- **Commit:** _pendiente_
-- **Qué se hizo:** _pendiente_
-- **Archivos modificados:** _pendiente_
-- **Prueba:** _pendiente_
-- **Decisión de diseño:** _pendiente_
-- **Captura:** _pendiente_
+- **Qué se hizo:** `isSaving` y `copyWith` en `MovementsReady`; el alta emite `Ready(isSaving: true)` y luego `Ready(isSaving: false)`; indicador «Guardando…» en la pantalla.
+- **Archivos modificados:** `movements_state.dart`, `movements_bloc.dart`, `wallet_home_page.dart`, pruebas.
+- **Prueba:** `R2: emite [guardando, listo] al agregar desde Ready`.
+- **Decisión de diseño:** si el alta falla, `MovementsFailure` lleva `lastReady` para conservar la lista; `isSaving` está en `props`, por eso dos emisiones con el mismo valor no se repiten.
+
 
 ---
 
