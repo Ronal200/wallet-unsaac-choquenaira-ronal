@@ -175,7 +175,7 @@ flutter run
 |---|---|---|---|
 | 1. Edición de un movimiento | Básico | `reto-1` |  ☑|
 | 2. Guardado visible con `copyWith` | Intermedio | `reto-2` | ☑ |
-| 3. Error visible y reintento | Intermedio | `reto-3` | 🔲 Pendiente |
+| 3. Error visible y reintento | Intermedio | `reto-3` | ☑ |
 | 4. Filtro por tipo con `BlocSelector` | Avanzado | `reto-4` | 🔲 Pendiente |
 
 ---
@@ -204,13 +204,10 @@ flutter run
 
 ## Reto 3 — Error visible y reintento
 
-- **Rama:** `reto-3`
-- **Commit:** _pendiente_
-- **Qué se hizo:** _pendiente_
-- **Archivos modificados:** _pendiente_
-- **Prueba:** _pendiente_
-- **Decisión de diseño:** _pendiente_
-- **Captura:** _pendiente_
+- **Qué se hizo:** `BlocListener` con `listenWhen` + SnackBar con acción «Reintentar» (envía `MovementsStarted`); `WalletApp` acepta un repositorio inyectado; la vista de error completa solo se usa en la carga inicial.
+- **Archivos modificados:** `app.dart`, `wallet_home_page.dart`, pruebas (`wallet_failure_snackbar_test.dart` nuevo).
+- **Prueba:** de widget: aparece el SnackBar una sola vez, la lista no se pierde en un fallo de alta y «Reintentar» vuelve a leer el resumen.
+- **Decisión de diseño:** el estado de fallo conserva `lastReady`, así la pantalla decide con datos del estado (no con banderas en la UI).
 
 ---
 
