@@ -182,7 +182,6 @@ flutter run
 
 ## Reto 1 — Edición de un movimiento
 
-- **Commit:** _pendiente_
 - **Qué se hizo:** `copyWith` en `Movement`, evento `MovementUpdated`, `updateMovement` en el contrato y en el repositorio en memoria, manejador en el bloc y diálogo de edición (título y monto).
 - **Archivos modificados:** `movement.dart`, `wallet_repository.dart`, los tres repositorios, `movements_event.dart`, `movements_bloc.dart`, `movement_tile.dart`, `wallet_home_page.dart`, nuevo `edit_movement_dialog.dart`.
 - **Prueba:** `R1: edita el movimiento conservando id y posición, y recalcula el saldo` (+ id inexistente y error).
