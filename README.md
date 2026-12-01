@@ -176,7 +176,7 @@ flutter run
 | 1. Edición de un movimiento | Básico | `reto-1` |  ☑|
 | 2. Guardado visible con `copyWith` | Intermedio | `reto-2` | ☑ |
 | 3. Error visible y reintento | Intermedio | `reto-3` | ☑ |
-| 4. Filtro por tipo con `BlocSelector` | Avanzado | `reto-4` | 🔲 Pendiente |
+| 4. Filtro por tipo con `BlocSelector` | Avanzado | `reto-4` | ☑  |
 
 ---
 
@@ -213,13 +213,16 @@ flutter run
 
 ## Reto 4 — Filtro por tipo con `BlocSelector`
 
-- **Rama:** `reto-4`
-- **Commit:** _pendiente_
-- **Qué se hizo:** _pendiente_
-- **Archivos modificados:** _pendiente_
-- **Pruebas:** _pendiente_
-- **Decisión de diseño:** _pendiente_
-- **Captura:** _pendiente_
+- **Qué se hizo:** `enum MovementFilter`, `filter` y `visibleMovements` en `MovementsReady`, evento `MovementsFilterChanged`, `SegmentedButton` y `BlocSelector` para la lista.
+- **Archivos modificados:** `movements_state.dart`, `movements_event.dart`, `movements_bloc.dart`, `wallet_home_page.dart`, pruebas.
+- **Pruebas:** ingresos, egresos y «todos» (saldo sin cambios), filtro conservado al agregar, evento ignorado sin resumen.
+- **Decisión de diseño:** el filtro no está en `WalletSummary` (el dominio no sabe qué mira el usuario). `buildWhen` evita reconstruir el contenido principal (tarjeta de saldo) cuando solo cambia el filtro, y los `BlocSelector` repintan solo la barra y la lista. El selector de la lista descarta `isSaving` para no repintarla al parpadear el guardado.
 
 ---
 
+# Verificacion final
+```bash
+flutter analyze
+flutter test
+```
+Commits sugeridos: `feat(wallet): reto 1 edición de movimientos`, `feat(wallet): reto 2 guardado visible con isSaving`, `feat(wallet): reto 3 error visible con SnackBar y reintento`, `feat(wallet): reto 4 filtro por tipo con BlocSelector`.
