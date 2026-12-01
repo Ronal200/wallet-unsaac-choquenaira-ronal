@@ -173,7 +173,7 @@ flutter run
 
 | Reto | Nivel | Rama | Estado |
 |---|---|---|---|
-| 1. Edición de un movimiento | Básico | `reto-1` | 🔲 Pendiente |
+| 1. Edición de un movimiento | Básico | `reto-1` |  ☑|
 | 2. Guardado visible con `copyWith` | Intermedio | `reto-2` | 🔲 Pendiente |
 | 3. Error visible y reintento | Intermedio | `reto-3` | 🔲 Pendiente |
 | 4. Filtro por tipo con `BlocSelector` | Avanzado | `reto-4` | 🔲 Pendiente |
@@ -182,15 +182,16 @@ flutter run
 
 ## Reto 1 — Edición de un movimiento
 
-- **Rama:** `reto-1`
 - **Commit:** _pendiente_
-- **Qué se hizo:** _pendiente_
-- **Archivos modificados:** _pendiente_
-- **Prueba:** _pendiente_
-- **Decisión de diseño:** _pendiente_
-- **Captura:** _pendiente_
+- **Qué se hizo:** `copyWith` en `Movement`, evento `MovementUpdated`, `updateMovement` en el contrato y en el repositorio en memoria, manejador en el bloc y diálogo de edición (título y monto).
+- **Archivos modificados:** `movement.dart`, `wallet_repository.dart`, los tres repositorios, `movements_event.dart`, `movements_bloc.dart`, `movement_tile.dart`, `wallet_home_page.dart`, nuevo `edit_movement_dialog.dart`.
+- **Prueba:** `R1: edita el movimiento conservando id y posición, y recalcula el saldo` (+ id inexistente y error).
+- **Decisión de diseño:** `copyWith` no recibe `id` (cambiarlo crearía otro movimiento y rompería la eliminación). El repositorio reemplaza por índice para conservar la posición y no duplica si el id no existe. El saldo se recalcula en `WalletSummary`; el diálogo solo arma el movimiento.
+
 
 ---
+
+
 
 ## Reto 2 — Guardado visible con `copyWith`
 
