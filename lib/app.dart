@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -25,18 +24,24 @@ class WalletApp extends StatelessWidget {
     required this.initialThemeMode,
     required this.themePreferences,
     required this.firebaseStatus,
+    this.repository,
   });
 
   final ThemeMode initialThemeMode;
   final ThemePreferences themePreferences;
   final FirebaseStatus firebaseStatus;
 
+  /// Repositorio opcional. Permite inyectar un doble (por ejemplo, uno que
+  /// falla) en las pruebas sin Firebase ni red. Si es null, se usa el
+  /// repositorio en memoria.
+  final WalletRepository? repository;
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
         RepositoryProvider<WalletRepository>(
-          create: (_) => InMemoryWalletRepository(),
+          create: (_) => repository ?? InMemoryWalletRepository(),
         ),
       ],
       child: MultiBlocProvider(

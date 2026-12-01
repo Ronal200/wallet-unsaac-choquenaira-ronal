@@ -26,6 +26,12 @@ void main() {
   testWidgets(
     'muestra el saldo y los movimientos cuando BalanceCubit tiene éxito',
     (WidgetTester tester) async {
+      // Pantalla alta: con el filtro del Reto 4 la lista queda más abajo
+      // y los finders ignoran lo que está fuera del área visible.
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(800, 1600);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
       // 1. Simular SharedPreferences en memoria.
       SharedPreferences.setMockInitialValues({});

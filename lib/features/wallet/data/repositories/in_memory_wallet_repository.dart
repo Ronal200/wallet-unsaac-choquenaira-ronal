@@ -1,4 +1,3 @@
-
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -39,6 +38,20 @@ class InMemoryWalletRepository implements WalletRepository {
   Future<WalletSummary> removeMovement(String movementId) async {
     await _simulateNetwork();
     _movements.removeWhere((movement) => movement.id == movementId);
+    return _snapshot();
+  }
+
+  @override
+  Future<WalletSummary> updateMovement(Movement movement) async {
+    await _simulateNetwork();
+
+    final index = _movements.indexWhere((item) => item.id == movement.id);
+
+    // Se reemplaza en la misma posición; si no existe, no se agrega nada.
+    if (index != -1) {
+      _movements[index] = movement;
+    }
+
     return _snapshot();
   }
 

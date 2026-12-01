@@ -73,6 +73,35 @@ void main() {
       expect(summary.movements.length, 7);
     });
 
+    test('R1: actualiza un movimiento conservando id y posición', () async {
+      final initial = await repository.loadSummary();
+      final original = initial.movements[1]; // Beca de comedor: 450 ingreso.
+      final edited = original.copyWith(amount: 500);
+
+      final summary = await repository.updateMovement(edited);
+
+      expect(summary.movements.length, 7);
+      expect(summary.movements[1], edited);
+      expect(summary.movements[1].id, original.id);
+      expect(summary.balance, closeTo(1324.60, 0.001));
+    });
+
+    test('R1: no duplica ni falla al actualizar un ID inexistente', () async {
+      final ghost = Movement(
+        id: 'no-existe',
+        title: 'Fantasma',
+        category: 'Otros',
+        amount: 10,
+        type: MovementType.income,
+        date: DateTime(2026, 11, 28),
+      );
+
+      final summary = await repository.updateMovement(ghost);
+
+      expect(summary.movements.length, 7);
+      expect(summary.balance, closeTo(1274.60, 0.001));
+    });
+
     test('vacía todos los movimientos', () async {
       final summary = await repository.clearMovements();
 

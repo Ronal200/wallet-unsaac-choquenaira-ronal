@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,6 +15,7 @@ import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movem
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/balance_card.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/widgets/edit_movement_dialog.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/firebase_status_card.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/widgets/movement_tile.dart';
 
@@ -77,6 +77,66 @@ class WalletHomePage extends StatelessWidget {
     context.read<MovementsBloc>().add(
           const MovementsStarted(),
         );
+  }
+
+  /// Muestra un SnackBar con el mensaje del fallo y la acción «Reintentar».
+  void _showFailureSnackBar(BuildContext context, MovementsState state) {
+    if (state is! MovementsFailure) return;
+
+    final bloc = context.read<MovementsBloc>();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(state.message),
+          action: SnackBarAction(
+            label: 'Reintentar',
+            onPressed: () => bloc.add(const MovementsStarted()),
+          ),
+        ),
+      );
+  }
+
+  /// Decide cuándo se reconstruye el contenido principal.
+  ///
+  /// Si solo cambió el filtro, no se reconstruye: la tarjeta de saldo no
+  /// depende del filtro y de la lista se encargan los BlocSelector.
+  static bool _shouldRebuildContent(
+    MovementsState previous,
+    MovementsState current,
+  ) {
+    if (previous is MovementsReady && current is MovementsReady) {
+      return previous.summary != current.summary ||
+          previous.isSaving != current.isSaving;
+    }
+
+    return true;
+  }
+
+  /// Contenido principal a partir de un estado listo.
+  Widget _buildContent(
+    BuildContext context,
+    MovementsReady ready,
+    PrivacyState privacyState,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload(context);
+      },
+      child: _MovementsView(
+        summary: ready.summary,
+        isSaving: ready.isSaving,
+        firebaseStatus: firebaseStatus,
+        privacyState: privacyState,
+        onTogglePrivacy: () {
+          context.read<PrivacyCubit>().toggle();
+        },
+        onComingSoon: (feature) {
+          _showComingSoon(context, feature);
+        },
+      ),
+    );
   }
 
   /// Confirma y envía el evento para vaciar el historial.
@@ -298,42 +358,39 @@ class WalletHomePage extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
             ),
-            body: BlocBuilder<MovementsBloc, MovementsState>(
-              builder: (context, state) {
-                return switch (state) {
-                  MovementsInitial() || MovementsLoading() =>
-                    const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 16),
-                          Text('Cargando saldo...'),
-                        ],
+            body: BlocListener<MovementsBloc, MovementsState>(
+              listenWhen: (previous, current) =>
+                  current is MovementsFailure && previous != current,
+              listener: _showFailureSnackBar,
+              child: BlocBuilder<MovementsBloc, MovementsState>(
+                buildWhen: _shouldRebuildContent,
+                builder: (context, state) {
+                  return switch (state) {
+                    MovementsInitial() || MovementsLoading() =>
+                      const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 16),
+                            Text('Cargando saldo...'),
+                          ],
+                        ),
                       ),
-                    ),
-                  MovementsFailure(:final message) => _ErrorView(
-                      message: message,
-                      onRetry: () => _reload(context),
-                    ),
-                  MovementsReady(:final summary) => RefreshIndicator(
-                      onRefresh: () async {
-                        _reload(context);
-                      },
-                      child: _MovementsView(
-                        summary: summary,
-                        firebaseStatus: firebaseStatus,
-                        privacyState: privacyState,
-                        onTogglePrivacy: () {
-                          context.read<PrivacyCubit>().toggle();
-                        },
-                        onComingSoon: (feature) {
-                          _showComingSoon(context, feature);
-                        },
-                      ),
-                    ),
-                };
-              },
+                    // Sin datos previos (carga inicial): vista de error.
+                    // Con datos previos (alta, baja...): la lista se mantiene.
+                    MovementsFailure(:final message, :final lastReady) =>
+                      lastReady == null
+                          ? _ErrorView(
+                              message: message,
+                              onRetry: () => _reload(context),
+                            )
+                          : _buildContent(context, lastReady, privacyState),
+                    MovementsReady ready =>
+                      _buildContent(context, ready, privacyState),
+                  };
+                },
+              ),
             ),
           );
         },
@@ -346,6 +403,7 @@ class WalletHomePage extends StatelessWidget {
 class _MovementsView extends StatelessWidget {
   const _MovementsView({
     required this.summary,
+    required this.isSaving,
     required this.firebaseStatus,
     required this.privacyState,
     required this.onTogglePrivacy,
@@ -353,6 +411,7 @@ class _MovementsView extends StatelessWidget {
   });
 
   final WalletSummary summary;
+  final bool isSaving;
   final FirebaseStatus firebaseStatus;
   final PrivacyState privacyState;
   final VoidCallback onTogglePrivacy;
@@ -379,6 +438,21 @@ class _MovementsView extends StatelessWidget {
 
     context.read<MovementsBloc>().add(
           MovementAdded(movement),
+        );
+  }
+
+  /// Abre el formulario y, si hay cambios, envía MovementUpdated al Bloc.
+  Future<void> _editMovement(
+    BuildContext context,
+    Movement movement,
+  ) async {
+    final edited = await EditMovementDialog.show(context, movement);
+
+    if (!context.mounted) return;
+    if (edited == null || edited == movement) return;
+
+    context.read<MovementsBloc>().add(
+          MovementUpdated(edited),
         );
   }
 
@@ -445,7 +519,22 @@ class _MovementsView extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 16),
+
+        // Indicador de guardado: la lista sigue visible debajo.
+        if (isSaving) ...[
+          const LinearProgressIndicator(
+            semanticsLabel: 'Guardando movimiento',
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Guardando…',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
 
         Row(
           children: [
@@ -467,19 +556,19 @@ class _MovementsView extends StatelessWidget {
         ),
         const SizedBox(height: 4),
 
-        if (summary.isEmpty)
-          const _EmptyMovements()
-        else
-          for (final movement in summary.movements) ...[
-            MovementTile(
-              movement: movement,
-              hideAmount: privacyState.hidden,
-              onDelete: () {
-                _deleteMovement(context, movement);
-              },
-            ),
-            const SizedBox(height: 10),
-          ],
+        // Filtro y lista: solo ellos se reconstruyen al cambiar el filtro.
+        const _FilterBar(),
+        const SizedBox(height: 12),
+
+        _MovementList(
+          hideAmount: privacyState.hidden,
+          onEdit: (movement) {
+            _editMovement(context, movement);
+          },
+          onDelete: (movement) {
+            _deleteMovement(context, movement);
+          },
+        ),
 
         const SizedBox(height: 12),
 
@@ -495,6 +584,102 @@ class _MovementsView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Selector de filtro por tipo (todos, ingresos, egresos).
+///
+/// BlocSelector reconstruye solo este widget cuando cambia el filtro.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
+      selector: (state) => state.lastKnownReady?.filter ?? MovementFilter.all,
+      builder: (context, filter) {
+        return SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<MovementFilter>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: MovementFilter.all,
+                label: Text('Todos'),
+              ),
+              ButtonSegment(
+                value: MovementFilter.income,
+                label: Text('Ingresos'),
+              ),
+              ButtonSegment(
+                value: MovementFilter.expense,
+                label: Text('Egresos'),
+              ),
+            ],
+            selected: {filter},
+            onSelectionChanged: (selection) {
+              context.read<MovementsBloc>().add(
+                    MovementsFilterChanged(selection.first),
+                  );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Lista de movimientos visibles según el filtro activo.
+///
+/// Selecciona el estado listo sin isSaving: así solo se reconstruye cuando
+/// cambia el resumen o el filtro, no cuando parpadea el indicador de guardado.
+class _MovementList extends StatelessWidget {
+  const _MovementList({
+    required this.hideAmount,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final bool hideAmount;
+  final ValueChanged<Movement> onEdit;
+  final ValueChanged<Movement> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<MovementsBloc, MovementsState, MovementsReady?>(
+      selector: (state) => state.lastKnownReady?.copyWith(isSaving: false),
+      builder: (context, ready) {
+        if (ready == null || ready.summary.isEmpty) {
+          return const _EmptyMovements();
+        }
+
+        final movements = ready.visibleMovements;
+
+        if (movements.isEmpty) {
+          return const _EmptyMovements(
+            message: 'No hay movimientos para este filtro.',
+          );
+        }
+
+        return Column(
+          children: [
+            for (final movement in movements) ...[
+              MovementTile(
+                movement: movement,
+                hideAmount: hideAmount,
+                onEdit: () {
+                  onEdit(movement);
+                },
+                onDelete: () {
+                  onDelete(movement);
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -553,7 +738,11 @@ class _ErrorView extends StatelessWidget {
 
 /// Vista cuando no existen movimientos.
 class _EmptyMovements extends StatelessWidget {
-  const _EmptyMovements();
+  const _EmptyMovements({
+    this.message = 'Todavía no registraste movimientos.',
+  });
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -568,9 +757,7 @@ class _EmptyMovements extends StatelessWidget {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Todavía no registraste movimientos.',
-            ),
+            Text(message),
           ],
         ),
       ),

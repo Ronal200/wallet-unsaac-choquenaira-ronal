@@ -1,6 +1,6 @@
-
 import 'package:equatable/equatable.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
+import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_state.dart';
 
 /// Intenciones que la interfaz puede enviar al MovementsBloc.
 ///
@@ -29,6 +29,18 @@ final class MovementAdded extends MovementsEvent {
   List<Object?> get props => [movement];
 }
 
+/// Pide reemplazar un movimiento existente por su versión editada.
+///
+/// El identificador del [movement] indica cuál se reemplaza.
+final class MovementUpdated extends MovementsEvent {
+  const MovementUpdated(this.movement);
+
+  final Movement movement;
+
+  @override
+  List<Object?> get props => [movement];
+}
+
 /// Pide eliminar el movimiento con [movementId].
 final class MovementRemoved extends MovementsEvent {
   const MovementRemoved(this.movementId);
@@ -42,4 +54,14 @@ final class MovementRemoved extends MovementsEvent {
 /// Pide vaciar el historial de movimientos.
 final class MovementsCleared extends MovementsEvent {
   const MovementsCleared();
+}
+
+/// Pide cambiar el filtro de la lista por tipo de movimiento.
+final class MovementsFilterChanged extends MovementsEvent {
+  const MovementsFilterChanged(this.filter);
+
+  final MovementFilter filter;
+
+  @override
+  List<Object?> get props => [filter];
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
@@ -16,8 +15,10 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   }) : super(const MovementsInitial()) {
     on<MovementsStarted>(_onStarted);
     on<MovementAdded>(_onAdded);
+    on<MovementUpdated>(_onUpdated);
     on<MovementRemoved>(_onRemoved);
     on<MovementsCleared>(_onCleared);
+    on<MovementsFilterChanged>(_onFilterChanged);
   }
 
   final WalletRepository _repository;
@@ -28,6 +29,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
 
   static const String addFailureMessage =
       'No se pudo registrar el movimiento.';
+
+  static const String updateFailureMessage =
+      'No se pudo actualizar el movimiento.';
 
   static const String removeFailureMessage =
       'No se pudo eliminar el movimiento.';
@@ -42,24 +46,51 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   ) async {
     if (emit.isDone) return;
 
+    // El filtro se conserva aunque la carga pase por Loading.
+    final filter = state.lastKnownReady?.filter ?? MovementFilter.all;
+
     emit(const MovementsLoading());
 
     await _execute(
       emit,
       loadFailureMessage,
       _repository.loadSummary,
+      filter: filter,
     );
   }
 
   /// Maneja el registro de un movimiento.
+  ///
+  /// Si ya hay un resumen visible, primero emite una copia con
+  /// isSaving: true para que la lista no desaparezca durante el guardado.
   Future<void> _onAdded(
     MovementAdded event,
+    Emitter<MovementsState> emit,
+  ) async {
+    if (emit.isDone) return;
+
+    final current = state.lastKnownReady;
+
+    if (current != null) {
+      emit(current.copyWith(isSaving: true));
+    }
+
+    await _execute(
+      emit,
+      addFailureMessage,
+      () => _repository.addMovement(event.movement),
+    );
+  }
+
+  /// Maneja la edición de un movimiento.
+  Future<void> _onUpdated(
+    MovementUpdated event,
     Emitter<MovementsState> emit,
   ) {
     return _execute(
       emit,
-      addFailureMessage,
-      () => _repository.addMovement(event.movement),
+      updateFailureMessage,
+      () => _repository.updateMovement(event.movement),
     );
   }
 
@@ -87,7 +118,22 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
     );
   }
 
-  /// Patrón común de las cuatro operaciones:
+  /// Cambia el filtro de la lista.
+  ///
+  /// Solo tiene sentido si ya hay un resumen (Ready, o un fallo que conserva
+  /// la lista). En Initial o Loading se ignora.
+  void _onFilterChanged(
+    MovementsFilterChanged event,
+    Emitter<MovementsState> emit,
+  ) {
+    final current = state.lastKnownReady;
+
+    if (current == null) return;
+
+    emit(current.copyWith(filter: event.filter));
+  }
+
+  /// Patrón común de las operaciones:
   /// ejecutar, emitir el resumen o emitir un estado de error.
   ///
   /// Se comprueba emit.isDone antes y después del await para evitar
@@ -95,8 +141,9 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   Future<void> _execute(
     Emitter<MovementsState> emit,
     String failureMessage,
-    Future<WalletSummary> Function() operation,
-  ) async {
+    Future<WalletSummary> Function() operation, {
+    MovementFilter? filter,
+  }) async {
     if (emit.isDone) return;
 
     try {
@@ -104,11 +151,24 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
 
       if (emit.isDone) return;
 
-      emit(MovementsReady(summary));
+      // El filtro activo se conserva al agregar, editar, eliminar, etc.
+      emit(
+        MovementsReady(
+          summary,
+          filter: filter ?? state.lastKnownReady?.filter ?? MovementFilter.all,
+        ),
+      );
     } on Exception {
       if (emit.isDone) return;
 
-      emit(MovementsFailure(failureMessage));
+      // Si había lista visible, se conserva (con isSaving en false) para que
+      // la pantalla no la pierda; si no, el fallo viene sin datos previos.
+      emit(
+        MovementsFailure(
+          failureMessage,
+          lastReady: state.lastKnownReady?.copyWith(isSaving: false),
+        ),
+      );
     }
   }
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:wallet_unsaac/core/utils/money.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
@@ -9,11 +8,13 @@ class MovementTile extends StatelessWidget {
     super.key,
     required this.movement,
     required this.hideAmount,
+    this.onEdit,
     this.onDelete,
   });
 
   final Movement movement;
   final bool hideAmount;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   static const Color _incomeLight = Color(0xFF2E7D32);
@@ -71,6 +72,17 @@ class MovementTile extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+            if (onEdit != null)
+              IconButton(
+                tooltip: 'Editar movimiento',
+                onPressed: onEdit,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.edit_outlined,
+                  color: scheme.primary,
+                  size: 20,
+                ),
+              ),
             if (onDelete != null)
               IconButton(
                 tooltip: 'Eliminar movimiento',
