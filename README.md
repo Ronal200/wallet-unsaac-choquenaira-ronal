@@ -1,228 +1,122 @@
-# Wallet UNSAAC — Sesión 2: Flujo BLoC y pruebas unitarias
+# Wallet UNSAAC — Sesión 3: Autentificacion con Firebase y sesion con BLoc
 
-**Estudiante:** Ronal Franklin Choquenaira Garcia
-**Curso:** Desarrollo de Software II (IF616BIN) — UNSAAC
-**Semestre:** 2026-II
-**Docente:** Mtro. Ing. Yover Collantes Valer
+* **Estudiante:** Ronal Franklin Choquenaira Garcia
 
-App Flutter que muestra el saldo y los movimientos (ingresos y egresos) de una billetera. Usa **BLoC** para manejar el estado y tiene **pruebas unitarias**.
+* **Curso:** Desarrollo de Software II (IF616BIN) — UNSAAC
+* **Semestre:** 2026-II
+* **Docente:** Mtro. Ing. Yover Collantes Valer
 
-Este README tiene dos partes:
+## 1. Pruebas de punto de partida
 
-- **Parte 1:** Guía desarrollada (cómo ejecutar el proyecto y qué se hizo).
-- **Parte 2:** Los cuatro retos (cada uno en su propia rama).
+Ejecutar con `flutter test`. La salida esperada base era `+27: All tests passed!`, pero este proyecto ejecuta **46 pruebas** (`+46: All tests passed!`) al incluir los casos de los requerimientos **R1–R4** (edición, guardado, manejo de errores y filtros).
 
----
+| Archivo de prueba (`test/`) | Cant. | Qué valida |
+| :--- | :---: | :--- |
+| `core/theme/app_theme_test.dart` | 3 | Color semilla en temas claro/oscuro y granate por defecto. |
+| `features/wallet/data/repositories/in_memory_wallet_repository_test.dart` | 10 | CRUD en memoria, cálculo de saldo y actualización sin duplicados (R1). |
+| `features/wallet/domain/entities/movement_test.dart` | 2 | Inmutabilidad y conservación de ID en `Movement.copyWith`. |
+| `features/wallet/presentation/blocs/movements/movements_bloc_test.dart` | 20 | Estados del BLoC, errores sin pérdida de lista y filtros (R1–R4). |
+| `features/wallet/presentation/blocs/movements/movements_state_test.dart` | 3 | Igualdad por valor de `MovementsReady`. |
+| `features/wallet/presentation/cubits/balance_cubit_test.dart` | 3 | Estados `Loading`, `Success`, `Failure` y reintento. |
+| `features/wallet/presentation/pages/wallet_home_page_test.dart` | 2 | Renderizado de saldo y movimientos en pantalla principal. |
+| `features/wallet/presentation/pages/wallet_failure_snackbar_test.dart` | 2 | `SnackBar` de error y botón «Reintentar» (R3). |
+| `widget_test.dart` | 1 | Construcción inicial de `WalletApp`. |
+| **Total** | **46** | **Todas las pruebas aprobadas** |
 
-# PARTE 1 — Guía desarrollada
+## 2. Proveedor de Autentication habilitado y el aplicationId:
 
-## 1. Requisitos
+Autentificacion en firebase habilitado
 
-- Flutter 3.41.1 y Dart 3.11.0
-- Git
-- Un emulador o un celular conectado
+![Autentication habilitado en firebase](docs/img/AutenticationFirebase.png)
 
-## 2. Cómo ejecutar el proyecto
+Aplicacion con el ID
 
-```bash
-# 1. Descargar el proyecto
-git clone https://github.com/Ronal200/wallet-unsaac-choquenaira-ronal.git
-cd wallet-unsaac-choquenaira-ronal
+![Aplicacion Id](docs/img/Id.png)
 
-# 2. Instalar dependencias
-flutter pub get
 
-# 3. Revisar el código
-flutter analyze
+## 3. Pasos para la configuracion de firebase
+1. Abre Firebase Console.
+2. selecciona el proyecto Firebase correspondiente a wallet UNSAAC.
+3. Registra la aplicacion Android si todavia no esta registrada.
+4. Usa el aplicationId real definido en android/app/build.gradle o android/app/build.Gradle.kts.
 
-# 4. Ejecutar las pruebas
-flutter test
+## 3.1 Habilitar Email/Password
+1. En Firebase Console, entra a Authentication.
+2. Abre Sign-in method.
+3. Habilita el proveedor Email/Password.
+4. Guarda los cambios.
+5. Verifica que el proveedor aparezca habilitado en el mismo proyecto configurado para la aplicación.
+Para el flujo de esta sesión no es necesario habilitar el inicio de sesión mediante enlace de correo.
 
-# 5. Abrir la app
-flutter run
+
+## 3.2 configurar FlutterFire
+
+El proyecto debe contar con `lib/firebase_options.dart`, generado para el proyecto Firebase correspondiente. Si necesitas regenerar la configuración, utiliza FlutterFire CLI siguiendo la documentación oficial:
+
+- Agregar Firebase a una aplicación Flutter
+- Autenticación con contraseña en Flutter
+
+Verifica que `main.dart` inicialice Firebase con las opciones de la plataforma antes de ejecutar la aplicación.
+
+## 3.3 Dependencias
+
+En `pubspec.yaml` deben figurar las dependencias usadas por el proyecto. Para la guía de la Sesión 3:
+
+```yaml
+dependencies:
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
 ```
+## 4. Explicacion del modo local
+Cuando la aplicación se ejecuta sin la integración real de Firebase, puede utilizar InMemoryAuthRepository, de acuerdo con la configuración del proyecto.
 
-Resultado esperado:
+La cuenta de demostracion indicada por la guia es:
+- Correo: studiante@unsaac.edu.pe
+- Contraseña: wallet123
 
-- `flutter analyze` → sin observaciones.
-- `flutter test` → `All tests passed!` (todas las pruebas en verde).
-- `flutter run` → la app muestra el saldo y la lista de movimientos.
+## 5. Tabla de errorres y Mensajes
 
-## 3. Firebase (opcional)
+|Situacion o codigo|Comportamiento esperado|
+|:---:|:---:|
+|operation-not-allowed| 	Informar que el proveedor Email/Password no está habilitado.|
+|user-not-found | Mostrar un mensaje genérico de credenciales incorrectas.|
+|wrong-password|	Mostrar el mismo mensaje genérico que para user-not-found.|
+|network-request-failed|Informar que no se pudo conectar; revisar la conexión del emulador.|
+|Código no reconocido|	Agruparlo como error desconocido y no exponer detalles internos.|
+|   |  |
 
-La app **funciona sin Firebase**. Si ves el mensaje **«Firebase: no configurado»**, es normal: es el modo local.
-
-Si quieres conectar tu propio Firebase:
-
-1. Crea un proyecto en https://console.firebase.google.com/
-2. Instala las herramientas:
-   ```bash
-   npm install -g firebase-tools
-   dart pub global activate flutterfire_cli
-   ```
-3. Inicia sesión: `firebase login`
-4. Desde la raíz del proyecto ejecuta: `flutterfire configure`
-5. Vuelve a ejecutar `flutter run`.
-
-> **Importante:** estos archivos **no se suben** a GitHub (están en `.gitignore`):
-> `google-services.json`, `key.properties`, `*.jks`, `*.keystore`, `serviceAccountKey.json`.
-> El archivo `firebase_options.dart` queda como plantilla, sin claves reales.
-
-## 4. Dependencias
-
-| Paquete | Versión | Para qué sirve |
-|---|---|---|
-| `flutter_bloc` | 9.1.1 | Manejo de estado con BLoC |
-| `equatable` | 3.0.0 | Comparar objetos por su valor |
-| `bloc_test` | 10.0.0 | Probar el bloc (solo desarrollo) |
-
-## 5. Estructura del proyecto
-
-```text
-lib/
-├── main.dart
-├── app.dart                        # Providers (repositorio y bloc)
-└── features/wallet/
-    ├── domain/                     # Movement, WalletSummary, WalletRepository
-    ├── data/                       # InMemoryWalletRepository
-    └── presentation/
-        ├── blocs/movements/        # Eventos, estados y bloc
-        ├── pages/                  # wallet_home_page.dart
-        └── widgets/                # movement_tile.dart
-
-test/
-├── movements_bloc_test.dart        # Pruebas del bloc
-└── movements_state_test.dart       # Pruebas de igualdad
-```
-
-**Regla simple:** la pantalla no tiene lógica de negocio. Solo muestra el estado y envía eventos.
-
-## 6. Cómo funciona el flujo BLoC
-
-```text
-Pantalla ──(evento)──► MovementsBloc ──(usa)──► WalletRepository
-   ▲                         │
-   └──────(estado)───────────┘
-```
-
-**Eventos** (lo que el usuario quiere hacer):
-
-| Evento | Qué hace |
-|---|---|
-| `MovementsStarted` | Carga los movimientos |
-| `MovementAdded` | Agrega un movimiento |
-| `MovementRemoved` | Elimina un movimiento |
-| `MovementsCleared` | Vacía el historial |
-
-**Estados** (lo que muestra la pantalla):
-
-| Estado | Qué muestra |
-|---|---|
-| `MovementsInitial` | Aún no empezó la carga |
-| `MovementsLoading` | Indicador de carga |
-| `MovementsReady` | Saldo y lista de movimientos |
-| `MovementsFailure` | Mensaje de error con botón de reintento |
-
-**Decisiones principales:**
-
-- Eventos y estados son clases `sealed`, así la pantalla usa un `switch` que cubre todos los casos.
-- `Movement` y `WalletSummary` usan `Equatable` para comparar por valor.
-- El bloc recibe el repositorio por inyección (`RepositoryProvider`), no lo crea él mismo.
-- Solo la carga inicial muestra `Loading`; al agregar o eliminar, la lista sigue visible.
-- El repositorio devuelve listas inmutables para que nadie las modifique desde afuera.
-
-## 7. Pruebas
-
-```bash
-flutter test                                # todas
-flutter test test/features/wallet/presentation/blocs/movements/movements_state_test.dart  # solo el bloc
-```
-
-| Archivo | Qué prueba |
-|---|---|
-| `movements_bloc_test.dart` | Estado inicial, alta, baja, eliminar id inexistente, limpieza y errores |
-| `movements_state_test.dart` | Igualdad de estados y entidades |
-| Pruebas de la Sesión 1 | Cálculo de saldo y repositorio en memoria |
-
-Las tres pruebas obligatorias son: **estado inicial, alta y baja**.
-
-## 8. Errores comunes
-
-| Problema | Solución |
-|---|---|
-| `ProviderNotFoundException` | El `RepositoryProvider` debe estar por encima del `BlocProvider` en `app.dart` |
-| La pantalla no se actualiza | Usar `BlocBuilder`, no `context.read`, para pintar datos |
-| Una prueba espera `Loading` y falla | En alta y baja no se emite `Loading` |
-| La prueba se queda colgada | Usar `Duration.zero` en el repositorio de pruebas |
-| «Firebase: no configurado» | Es normal, es el modo local |
-
----
-
-# PARTE 2 — Los cuatro retos
-
-Cada reto está en su propia rama y tiene su commit. Para ver cada uno:
-
-```bash
-git switch reto-1   # o reto-2, reto-3, reto-4
-flutter pub get
-flutter test
-flutter run
-```
-
-## Resumen
-
-| Reto | Nivel | Rama | Estado |
-|---|---|---|---|
-| 1. Edición de un movimiento | Básico | `reto-1` |  ☑|
-| 2. Guardado visible con `copyWith` | Intermedio | `reto-2` | ☑ |
-| 3. Error visible y reintento | Intermedio | `reto-3` | ☑ |
-| 4. Filtro por tipo con `BlocSelector` | Avanzado | `reto-4` | ☑  |
-
----
-
-## Reto 1 — Edición de un movimiento
-
-- **Qué se hizo:** `copyWith` en `Movement`, evento `MovementUpdated`, `updateMovement` en el contrato y en el repositorio en memoria, manejador en el bloc y diálogo de edición (título y monto).
-- **Archivos modificados:** `movement.dart`, `wallet_repository.dart`, los tres repositorios, `movements_event.dart`, `movements_bloc.dart`, `movement_tile.dart`, `wallet_home_page.dart`, nuevo `edit_movement_dialog.dart`.
-- **Prueba:** `R1: edita el movimiento conservando id y posición, y recalcula el saldo` (+ id inexistente y error).
-- **Decisión de diseño:** `copyWith` no recibe `id` (cambiarlo crearía otro movimiento y rompería la eliminación). El repositorio reemplaza por índice para conservar la posición y no duplica si el id no existe. El saldo se recalcula en `WalletSummary`; el diálogo solo arma el movimiento.
-
-
----
-
-
-
-## Reto 2 — Guardado visible con `copyWith`
-
-- **Qué se hizo:** `isSaving` y `copyWith` en `MovementsReady`; el alta emite `Ready(isSaving: true)` y luego `Ready(isSaving: false)`; indicador «Guardando…» en la pantalla.
-- **Archivos modificados:** `movements_state.dart`, `movements_bloc.dart`, `wallet_home_page.dart`, pruebas.
-- **Prueba:** `R2: emite [guardando, listo] al agregar desde Ready`.
-- **Decisión de diseño:** si el alta falla, `MovementsFailure` lleva `lastReady` para conservar la lista; `isSaving` está en `props`, por eso dos emisiones con el mismo valor no se repiten.
-
-
----
-
-## Reto 3 — Error visible y reintento
-
-- **Qué se hizo:** `BlocListener` con `listenWhen` + SnackBar con acción «Reintentar» (envía `MovementsStarted`); `WalletApp` acepta un repositorio inyectado; la vista de error completa solo se usa en la carga inicial.
-- **Archivos modificados:** `app.dart`, `wallet_home_page.dart`, pruebas (`wallet_failure_snackbar_test.dart` nuevo).
-- **Prueba:** de widget: aparece el SnackBar una sola vez, la lista no se pierde en un fallo de alta y «Reintentar» vuelve a leer el resumen.
-- **Decisión de diseño:** el estado de fallo conserva `lastReady`, así la pantalla decide con datos del estado (no con banderas en la UI).
-
----
-
-## Reto 4 — Filtro por tipo con `BlocSelector`
-
-- **Qué se hizo:** `enum MovementFilter`, `filter` y `visibleMovements` en `MovementsReady`, evento `MovementsFilterChanged`, `SegmentedButton` y `BlocSelector` para la lista.
-- **Archivos modificados:** `movements_state.dart`, `movements_event.dart`, `movements_bloc.dart`, `wallet_home_page.dart`, pruebas.
-- **Pruebas:** ingresos, egresos y «todos» (saldo sin cambios), filtro conservado al agregar, evento ignorado sin resumen.
-- **Decisión de diseño:** el filtro no está en `WalletSummary` (el dominio no sabe qué mira el usuario). `buildWhen` evita reconstruir el contenido principal (tarjeta de saldo) cuando solo cambia el filtro, y los `BlocSelector` repintan solo la barra y la lista. El selector de la lista descarta `isSaving` para no repintarla al parpadear el guardado.
-
----
-
-# Verificacion final
-```bash
+## 6. Pruebas
+Ejecuta las verificaciones desde la raiz del proyecto
+``` Bash
 flutter analyze
 flutter test
 ```
-Commits sugeridos: `feat(wallet): reto 1 edición de movimientos`, `feat(wallet): reto 2 guardado visible con isSaving`, `feat(wallet): reto 3 error visible con SnackBar y reintento`, `feat(wallet): reto 4 filtro por tipo con BlocSelector`.
+* Resultado de flutter analyze:  test
+00:09 +59: All tests passed!  
+* Pruebas aprobadas: +59
+* Fecha de verificación: 05/12/2026
+
+
+## 7. Lista de verificacion D2 Parcial
+
+Marca cada punto únicamente después de comprobarlo en el proyecto:
+- ✓ Registro, acceso y cierre funcionan con Firebase real o con el modo local.
+- ✓ La sesión se restaura al reiniciar la aplicación.
+- ✓ AuthGate muestra el acceso o la billetera según el estado.
+- ✓ Los errores se presentan con mensajes comprensibles.
+- ✓ Existen pruebas del BLoC y de widgets.
+- ✓ flutter analyze termina sin observaciones.
+- ✓ flutter test termina con todas las pruebas aprobadas.
+- ✓ Este README documenta Firebase y el modo local.
+- ✓ No se guardan contraseñas, tokens ni credenciales en el repositorio.
+
+
+## 8. Retos de ampliacion
+
+## 8.1. Reto 1 — Recuperación de contraseña (básico)
+## 8.2. Reto 2 — Perfil con nombre para mostrar (intermedio)
+## 8.3. Reto 3 — Mensajes de sesión y expiración (avanzado) 
+
+## 9. Declaración de uso de IA
+Completa esta declaración de acuerdo con el uso real que hayas hecho:
+Declaro que utilicé [herramienta] para [consulta de documentación / revisión de errores / generación de ejemplos]. Las decisiones de diseño, la integración del código, las pruebas y la explicación del funcionamiento fueron revisadas por mí. Puedo explicar y sustentar los cambios realizados en el repositorio.

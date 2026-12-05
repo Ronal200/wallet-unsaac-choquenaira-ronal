@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -7,17 +8,23 @@ import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/core/theme/theme_preferences.dart';
 
+import 'package:wallet_unsaac/features/auth/data/repositories/firebase_auth_repository.dart';
+import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
+import 'package:wallet_unsaac/features/auth/domain/repositories/auth_repository.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
+import 'package:wallet_unsaac/features/auth/presentation/pages/auth_gate.dart';
+
 import 'package:wallet_unsaac/features/wallet/data/repositories/in_memory_wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
-
 import 'package:wallet_unsaac/features/wallet/presentation/cubits/balance_cubit.dart';
-
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_event.dart';
 
-import 'package:wallet_unsaac/features/wallet/presentation/pages/wallet_home_page.dart';
-
 /// Raíz de la aplicación.
+///
+/// Inyecta las dependencias y selecciona Firebase o el modo local
+/// según el estado de configuración de Firebase.
 class WalletApp extends StatelessWidget {
   const WalletApp({
     super.key,
@@ -25,16 +32,15 @@ class WalletApp extends StatelessWidget {
     required this.themePreferences,
     required this.firebaseStatus,
     this.repository,
+    this.authRepository,
   });
 
   final ThemeMode initialThemeMode;
   final ThemePreferences themePreferences;
   final FirebaseStatus firebaseStatus;
 
-  /// Repositorio opcional. Permite inyectar un doble (por ejemplo, uno que
-  /// falla) en las pruebas sin Firebase ni red. Si es null, se usa el
-  /// repositorio en memoria.
   final WalletRepository? repository;
+  final AuthRepository? authRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +49,23 @@ class WalletApp extends StatelessWidget {
         RepositoryProvider<WalletRepository>(
           create: (_) => repository ?? InMemoryWalletRepository(),
         ),
+        RepositoryProvider<AuthRepository>(
+          create: (_) =>
+              authRepository ??
+              (firebaseStatus.isReady
+                  ? FirebaseAuthRepository()
+                  : InMemoryAuthRepository()),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
-          // Bloc encargado de los movimientos.
+          BlocProvider<AuthBloc>(
+            lazy: false,
+            create: (context) => AuthBloc(
+              repository: context.read<AuthRepository>(),
+            )..add(const AuthStarted()),
+          ),
+
           BlocProvider<MovementsBloc>(
             lazy: false,
             create: (context) => MovementsBloc(
@@ -54,7 +73,6 @@ class WalletApp extends StatelessWidget {
             )..add(const MovementsStarted()),
           ),
 
-          // Cubit encargado del tema.
           BlocProvider<ThemeCubit>(
             create: (_) => ThemeCubit(
               initialMode: initialThemeMode,
@@ -62,7 +80,6 @@ class WalletApp extends StatelessWidget {
             ),
           ),
 
-          // Cubit anterior del saldo.
           BlocProvider<BalanceCubit>(
             create: (context) => BalanceCubit(
               context.read<WalletRepository>(),
@@ -85,7 +102,7 @@ class WalletApp extends StatelessWidget {
 
               themeMode: themeState.mode,
 
-              home: WalletHomePage(
+              home: AuthGate(
                 firebaseStatus: firebaseStatus,
               ),
             );

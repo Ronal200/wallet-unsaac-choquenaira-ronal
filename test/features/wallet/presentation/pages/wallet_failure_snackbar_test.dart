@@ -11,6 +11,9 @@ import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dar
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
 import 'package:wallet_unsaac/features/wallet/presentation/blocs/movements/movements_bloc.dart';
 
+import 'package:wallet_unsaac/core/config/demo_credentials.dart';
+import 'package:wallet_unsaac/features/auth/data/repositories/in_memory_auth_repository.dart';
+
 /// Repositorio falso: toda operación falla, sin red ni Firebase.
 class _AlwaysFailingRepository implements WalletRepository {
   @override
@@ -52,18 +55,31 @@ class _AddFailsRepository extends InMemoryWalletRepository {
       throw Exception('Servicio no disponible');
 }
 
+
 Future<void> _pumpApp(
   WidgetTester tester,
   WalletRepository repository,
 ) async {
-  // Pantalla alta para que la lista quede dentro del área visible.
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = const Size(800, 1600);
+
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  
+
   SharedPreferences.setMockInitialValues({});
-  final preferences = ThemePreferences(await SharedPreferences.getInstance());
+
+  final preferences =
+      ThemePreferences(await SharedPreferences.getInstance());
+
+  // Crear una sesión autenticada para las pruebas.
+  final authRepository = InMemoryAuthRepository(
+    latency: Duration.zero,
+  );
+
+  await authRepository.signIn(
+    email: DemoCredentials.email,
+    password: DemoCredentials.password,
+  );
 
   await tester.pumpWidget(
     WalletApp(
@@ -71,11 +87,13 @@ Future<void> _pumpApp(
       themePreferences: preferences,
       firebaseStatus: const FirebaseStatus.notConfigured(),
       repository: repository,
+      authRepository: authRepository,
     ),
   );
 
   await tester.pumpAndSettle();
 }
+
 
 Finder _inSnackBar(String text) => find.descendant(
       of: find.byType(SnackBar),

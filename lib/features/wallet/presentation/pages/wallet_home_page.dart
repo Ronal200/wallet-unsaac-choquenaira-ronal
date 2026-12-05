@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,6 +7,10 @@ import 'package:wallet_unsaac/core/theme/theme_cubit.dart';
 import 'package:wallet_unsaac/core/theme/theme_state.dart';
 import 'package:wallet_unsaac/core/privacy/privacy_cubit.dart';
 import 'package:wallet_unsaac/core/privacy/privacy_state.dart';
+
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_bloc.dart';
+import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_event.dart';
+///import 'package:wallet_unsaac/features/auth/presentation/blocs/auth/auth_state.dart';
 
 import 'package:wallet_unsaac/features/wallet/domain/entities/movement.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
@@ -79,8 +84,11 @@ class WalletHomePage extends StatelessWidget {
         );
   }
 
-  /// Muestra un SnackBar con el mensaje del fallo y la acción «Reintentar».
-  void _showFailureSnackBar(BuildContext context, MovementsState state) {
+  /// Muestra un mensaje de error con opción para reintentar.
+  void _showFailureSnackBar(
+    BuildContext context,
+    MovementsState state,
+  ) {
     if (state is! MovementsFailure) return;
 
     final bloc = context.read<MovementsBloc>();
@@ -92,16 +100,14 @@ class WalletHomePage extends StatelessWidget {
           content: Text(state.message),
           action: SnackBarAction(
             label: 'Reintentar',
-            onPressed: () => bloc.add(const MovementsStarted()),
+            onPressed: () {
+              bloc.add(const MovementsStarted());
+            },
           ),
         ),
       );
   }
 
-  /// Decide cuándo se reconstruye el contenido principal.
-  ///
-  /// Si solo cambió el filtro, no se reconstruye: la tarjeta de saldo no
-  /// depende del filtro y de la lista se encargan los BlocSelector.
   static bool _shouldRebuildContent(
     MovementsState previous,
     MovementsState current,
@@ -114,7 +120,6 @@ class WalletHomePage extends StatelessWidget {
     return true;
   }
 
-  /// Contenido principal a partir de un estado listo.
   Widget _buildContent(
     BuildContext context,
     MovementsReady ready,
@@ -139,7 +144,48 @@ class WalletHomePage extends StatelessWidget {
     );
   }
 
-  /// Confirma y envía el evento para vaciar el historial.
+  /// Confirma y ejecuta el cierre de sesión.
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          icon: const Icon(
+            Icons.logout_rounded,
+            size: 36,
+          ),
+          title: const Text('Cerrar sesión'),
+          content: const Text(
+            '¿Estás seguro de que deseas cerrar tu sesión?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Cerrar sesión'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!context.mounted) return;
+
+    if (confirmed == true) {
+      context.read<AuthBloc>().add(
+            AuthLogoutRequested(),
+          );
+    }
+  }
+
+  /// Confirma y vacía el historial de movimientos.
   Future<void> _confirmClearMovements(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -177,11 +223,10 @@ class WalletHomePage extends StatelessWidget {
     }
   }
 
-  /// Muestra las opciones de colores disponibles.
+  /// Selector de colores.
   void _showSeedColorPicker(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
-      isScrollControlled: false,
       showDragHandle: true,
       builder: (sheetContext) {
         return SafeArea(
@@ -332,11 +377,16 @@ class WalletHomePage extends StatelessWidget {
                   },
                 ),
                 PopupMenuButton<String>(
-                  tooltip: 'Opciones de movimientos',
+                  tooltip: 'Opciones de cuenta y movimientos',
                   icon: const Icon(Icons.more_vert),
                   onSelected: (value) {
-                    if (value == 'clear') {
-                      _confirmClearMovements(context);
+                    switch (value) {
+                      case 'clear':
+                        _confirmClearMovements(context);
+                        break;
+                      case 'logout':
+                        _confirmLogout(context);
+                        break;
                     }
                   },
                   itemBuilder: (context) => [
@@ -350,6 +400,17 @@ class WalletHomePage extends StatelessWidget {
                           ),
                           SizedBox(width: 12),
                           Text('Vaciar historial'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<String>(
+                      value: 'logout',
+                      child: Row(
+                        children: [
+                          Icon(Icons.logout_rounded),
+                          SizedBox(width: 12),
+                          Text('Cerrar sesión'),
                         ],
                       ),
                     ),
@@ -377,17 +438,26 @@ class WalletHomePage extends StatelessWidget {
                           ],
                         ),
                       ),
-                    // Sin datos previos (carga inicial): vista de error.
-                    // Con datos previos (alta, baja...): la lista se mantiene.
-                    MovementsFailure(:final message, :final lastReady) =>
+                    MovementsFailure(
+                      :final message,
+                      :final lastReady
+                    ) =>
                       lastReady == null
                           ? _ErrorView(
                               message: message,
                               onRetry: () => _reload(context),
                             )
-                          : _buildContent(context, lastReady, privacyState),
+                          : _buildContent(
+                              context,
+                              lastReady,
+                              privacyState,
+                            ),
                     MovementsReady ready =>
-                      _buildContent(context, ready, privacyState),
+                      _buildContent(
+                        context,
+                        ready,
+                        privacyState,
+                      ),
                   };
                 },
               ),
@@ -417,7 +487,6 @@ class _MovementsView extends StatelessWidget {
   final VoidCallback onTogglePrivacy;
   final ValueChanged<String> onComingSoon;
 
-  /// Crea un ingreso o egreso y envía MovementAdded.
   void _addDemoMovement(
     BuildContext context,
     MovementType type,
@@ -441,7 +510,6 @@ class _MovementsView extends StatelessWidget {
         );
   }
 
-  /// Abre el formulario y, si hay cambios, envía MovementUpdated al Bloc.
   Future<void> _editMovement(
     BuildContext context,
     Movement movement,
@@ -456,7 +524,6 @@ class _MovementsView extends StatelessWidget {
         );
   }
 
-  /// Envía MovementRemoved al Bloc.
   void _deleteMovement(
     BuildContext context,
     Movement movement,
@@ -521,7 +588,6 @@ class _MovementsView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Indicador de guardado: la lista sigue visible debajo.
         if (isSaving) ...[
           const LinearProgressIndicator(
             semanticsLabel: 'Guardando movimiento',
@@ -534,6 +600,7 @@ class _MovementsView extends StatelessWidget {
             ),
           ),
         ],
+
         const SizedBox(height: 12),
 
         Row(
@@ -556,7 +623,6 @@ class _MovementsView extends StatelessWidget {
         ),
         const SizedBox(height: 4),
 
-        // Filtro y lista: solo ellos se reconstruyen al cambiar el filtro.
         const _FilterBar(),
         const SizedBox(height: 12),
 
@@ -588,16 +654,15 @@ class _MovementsView extends StatelessWidget {
   }
 }
 
-/// Selector de filtro por tipo (todos, ingresos, egresos).
-///
-/// BlocSelector reconstruye solo este widget cuando cambia el filtro.
+/// Selector de filtro por tipo.
 class _FilterBar extends StatelessWidget {
   const _FilterBar();
 
   @override
   Widget build(BuildContext context) {
     return BlocSelector<MovementsBloc, MovementsState, MovementFilter>(
-      selector: (state) => state.lastKnownReady?.filter ?? MovementFilter.all,
+      selector: (state) =>
+          state.lastKnownReady?.filter ?? MovementFilter.all,
       builder: (context, filter) {
         return SizedBox(
           width: double.infinity,
@@ -631,9 +696,6 @@ class _FilterBar extends StatelessWidget {
 }
 
 /// Lista de movimientos visibles según el filtro activo.
-///
-/// Selecciona el estado listo sin isSaving: así solo se reconstruye cuando
-/// cambia el resumen o el filtro, no cuando parpadea el indicador de guardado.
 class _MovementList extends StatelessWidget {
   const _MovementList({
     required this.hideAmount,
@@ -648,7 +710,8 @@ class _MovementList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocSelector<MovementsBloc, MovementsState, MovementsReady?>(
-      selector: (state) => state.lastKnownReady?.copyWith(isSaving: false),
+      selector: (state) =>
+          state.lastKnownReady?.copyWith(isSaving: false),
       builder: (context, ready) {
         if (ready == null || ready.summary.isEmpty) {
           return const _EmptyMovements();
